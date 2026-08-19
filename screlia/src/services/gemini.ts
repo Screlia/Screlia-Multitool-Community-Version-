@@ -13,11 +13,13 @@ export const getAI = (apiKey?: string) => {
 export const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || 'dummy' });
 
 export const MODELS = {
-  search: "gemini-3-flash-preview",
+  search: "gemini-2.5-flash",
   maps: "gemini-2.5-flash",
-  chat: "gemini-3.1-pro-preview",
+  chat: "gemini-2.5-flash",
+  code: "gemini-2.5-pro",
   fast: "gemini-2.5-flash-lite",
-  imageGen: "gemini-3-pro-image-preview",
-  vision: "gemini-3.1-pro-preview",
-  voice: "gemini-2.5-flash-native-audio-preview-09-2025",
+  imageGen: "gemini-2.5-flash",
+  vision: "gemini-2.5-flash",
+  voice: "gemini-2.5-flash",
 };
+
