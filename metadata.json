@@ -1,0 +1,6 @@
+{
+  "name": "Screlia",
+  "description": "AI-powered multitool featuring Google Search, Maps, Chat, Voice, and Image generation capabilities.",
+  "requestFramePermissions": ["microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
