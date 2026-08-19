@@ -1,5 +1,5 @@
 
-# Screlia Multitool Community Edition
+# Screlia Multitool Community Edition v2.4
 
 [Türkçe](#türkçe) | [English](#english)
 
