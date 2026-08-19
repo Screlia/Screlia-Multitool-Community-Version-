@@ -12,9 +12,10 @@ export const generateAIContent = async (
   systemInstruction?: string,
   mode: 'search' | 'chat' | 'image' | 'code' = 'chat'
 ): Promise<AIResponse> => {
-  const aiModel = filters.aiModel || 'gemini';
+  const aiModel = filters?.aiModel || 'gemini';
   
-  if (aiModel === 'chatgpt' && filters.chatgptApiKey) {
+  // 1. OpenAI ChatGPT provider
+  if (aiModel === 'chatgpt' && filters?.chatgptApiKey) {
     if (mode === 'image') {
       const response = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
@@ -57,7 +58,8 @@ export const generateAIContent = async (
     return { text: data.choices[0].message.content || "" };
   } 
   
-  else if (aiModel === 'claude' && filters.claudeApiKey) {
+  // 2. Anthropic Claude provider
+  else if (aiModel === 'claude' && filters?.claudeApiKey) {
     if (mode === 'image') {
        return { text: "Claude görsel oluşturmayı desteklemiyor. Lütfen Gemini veya ChatGPT kullanın." };
     }
@@ -84,40 +86,62 @@ export const generateAIContent = async (
     return { text: data.content[0].text };
   }
   
-  // Default to Gemini
+  // 3. Gemini / Default AI Provider (Direct client SDK if key present, else backend proxy)
   else {
-    const genAI = getAI(filters.apiKey);
-    
-    if (mode === 'image') {
-      const response = await genAI.models.generateContent({
-        model: 'gemini-3.1-flash-image',
-        contents: { parts: [{ text: prompt }] },
-        config: { imageConfig: { aspectRatio: "1:1", imageSize: "1K" } }
-      });
-      let img = undefined;
-      for (const part of response.candidates?.[0]?.content?.parts || []) {
-        if (part.inlineData) {
-          img = `data:image/jpeg;base64,${part.inlineData.data}`;
-          break;
+    try {
+      const customKey = filters?.apiKey;
+      // If user has set a key, try client direct
+      if (customKey) {
+        const genAI = getAI(customKey);
+        
+        if (mode === 'image') {
+          const response = await genAI.models.generateContent({
+            model: 'gemini-2.5-flash',
+            contents: { parts: [{ text: `Generate a detailed visual description for: ${prompt}` }] },
+          });
+          return { text: response.text || "Görsel tarifi oluşturuldu." };
         }
+
+        const requestModel = mode === 'search' ? MODELS.search : (mode === 'code' ? 'gemini-2.5-pro' : MODELS.chat);
+        const config: any = { systemInstruction };
+        
+        if (mode === 'search') {
+          config.tools = [{ googleSearch: {} }];
+        }
+
+        const response = await genAI.models.generateContent({
+          model: requestModel,
+          contents: prompt,
+          config
+        });
+
+        const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+        return { text: response.text || "", chunks };
       }
-      return { text: img ? "Görsel oluşturuldu." : (response.text || "Başarısız."), image: img };
+    } catch (clientErr) {
+      console.warn("Client SDK failed or no key, attempting backend server proxy...", clientErr);
     }
 
-    const requestModel = mode === 'search' ? MODELS.search : (mode === 'code' ? 'gemini-3.1-pro-preview' : MODELS.chat);
-    const config: any = { systemInstruction };
-    
-    if (mode === 'search') {
-      config.tools = [{ googleSearch: {} }];
-    }
-
-    const response = await genAI.models.generateContent({
-      model: requestModel,
-      contents: prompt,
-      config
+    // Fallback to backend API proxy
+    const proxyRes = await fetch('/api/ai/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt,
+        mode,
+        systemInstruction,
+        apiKey: filters?.apiKey,
+        aiModel: 'gemini'
+      })
     });
 
-    const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
-    return { text: response.text || "", chunks };
+    if (!proxyRes.ok) {
+      const errData = await proxyRes.json().catch(() => ({}));
+      throw new Error(errData.error || "AI servisine ulaşılamadı. Lütfen ayarlar sayfasından API anahtarınızı kontrol edin.");
+    }
+
+    const result = await proxyRes.json();
+    return result;
   }
 };
+
